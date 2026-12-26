@@ -521,13 +521,14 @@
   };
   $("btnUnlock").onclick = async () => {
     try {
+      const remember = $("rememberUnlock") ? $("rememberUnlock").checked : false;
       await api("/api/encryption/unlock", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ passphrase: $("unlockPassphrase").value }),
+        body: JSON.stringify({ passphrase: $("unlockPassphrase").value, remember }),
       });
       $("unlockPassphrase").value = "";
-      toast("🔓 Vault unlocked");
+      toast(remember ? "🔓 Vault unlocked (auto-unlock enabled on this PC)" : "🔓 Vault unlocked");
       refreshStatus();
     } catch (e) { toast(e.message, "err"); }
   };

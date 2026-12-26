@@ -85,11 +85,55 @@ class DriveEngine:
             self.cfg_mgr.save()
             self._enc_key = None
 
-    def unlock(self, passphrase: str) -> None:
+    @property
+    def auto_unlock_path(self) -> Path:
+        return self.cfg_mgr.data_dir / ".unlock_key"
+
+    @property
+    def auto_unlock_enabled(self) -> bool:
+        return self.encryption_enabled and self.auto_unlock_path.exists()
+
+    def save_auto_unlock(self) -> None:
+        """Persist derived AES key locally (chmod 0600) so this PC auto-unlocks on boot."""
+        import base64
+
+        key = self._require_key()
+        tmp = self.auto_unlock_path.with_suffix(".tmp")
+        tmp.write_text(base64.b64encode(key).decode("ascii"), encoding="utf-8")
+        try:
+            os.chmod(tmp, 0o600)
+        except OSError:
+            pass
+        os.replace(tmp, self.auto_unlock_path)
+
+    def clear_auto_unlock(self) -> None:
+        try:
+            self.auto_unlock_path.unlink(missing_ok=True)
+        except OSError:
+            pass
+
+    def try_auto_unlock(self) -> bool:
+        """Attempt to auto-unlock from local .unlock_key on startup."""
+        import base64
+
+        if not self.encryption_enabled or not self.auto_unlock_path.exists():
+            return False
+        try:
+            raw = base64.b64decode(self.auto_unlock_path.read_text(encoding="utf-8").strip())
+            if len(raw) == 32:
+                self._enc_key = raw
+                return True
+        except Exception as exc:
+            log.warning("Could not load local auto-unlock key: %s", exc)
+        return False
+
+    def unlock(self, passphrase: str, remember: bool = False) -> None:
         salt = self.cfg_mgr.config.encryption_salt_b64
         if not salt:
             raise ValueError("Encryption is not initialized with a salt.")
         self._enc_key = derive_key(passphrase, salt)
+        if remember:
+            self.save_auto_unlock()
 
     def lock(self) -> None:
         self._enc_key = None

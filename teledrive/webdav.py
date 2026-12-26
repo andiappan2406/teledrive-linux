@@ -73,6 +73,11 @@ def _build_prop_response(
     res_type = ET.SubElement(prop, f"{{{DAV_NS}}}resourcetype")
     if is_dir:
         ET.SubElement(res_type, f"{{{DAV_NS}}}collection")
+        # RFC 4331 quota so file managers (GNOME Files / Dolphin) don't report 0 B free
+        q_avail = ET.SubElement(prop, f"{{{DAV_NS}}}quota-available-bytes")
+        q_avail.text = str(1024**5)  # 1 PB virtual quota
+        q_used = ET.SubElement(prop, f"{{{DAV_NS}}}quota-used-bytes")
+        q_used.text = "0"
 
     if not is_dir:
         clen = ET.SubElement(prop, f"{{{DAV_NS}}}getcontentlength")

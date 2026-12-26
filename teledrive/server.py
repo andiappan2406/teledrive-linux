@@ -75,6 +75,7 @@ class EncryptionBody(BaseModel):
 
 class UnlockBody(BaseModel):
     passphrase: str
+    remember: bool = False
 
 
 class SettingsBody(BaseModel):
@@ -104,6 +105,8 @@ def create_app(
             log.warning("Could not initialize Telethon backend on startup: %s", exc)
 
     engine = DriveEngine(cfg_mgr, db, backend)
+    if engine.try_auto_unlock():
+        log.info("Vault auto-unlocked using local key on this device.")
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
@@ -185,6 +188,7 @@ def create_app(
             "authorized": authorized,
             "user": user,
             "unlocked": eng.is_unlocked,
+            "auto_unlock_enabled": eng.auto_unlock_enabled,
             "stats": stats,
             "data_dir": str(cfg_mgr.data_dir),
         }
@@ -300,10 +304,20 @@ def create_app(
     async def unlock_vault(body: UnlockBody) -> dict[str, Any]:
         eng = get_engine()
         try:
-            eng.unlock(body.passphrase)
-            return {"ok": True, "unlocked": True}
+            eng.unlock(body.passphrase, remember=body.remember)
+            return {
+                "ok": True,
+                "unlocked": True,
+                "auto_unlock_enabled": eng.auto_unlock_enabled,
+            }
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc))
+
+    @app.post("/api/encryption/forget")
+    async def forget_auto_unlock() -> dict[str, Any]:
+        eng = get_engine()
+        eng.clear_auto_unlock()
+        return {"ok": True, "auto_unlock_enabled": False}
 
     @app.post("/api/encryption/lock")
     async def lock_vault() -> dict[str, Any]:
