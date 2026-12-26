@@ -1,0 +1,36 @@
+# Secrets, recovery kit & local user data — NEVER commit!
+TELEDRIVE_RECOVERY_KIT/
+RECOVERY_INFO.txt
+config.json
+manifest*.json
+*.db
+*.db-wal
+*.db-shm
+*.session
+*.session-journal
+*.enc
+*.key
+*.pem
+.env
+.env.*
+!.env.example
+data/
+backups/
+cache/
+teledrive/data/
+
+# Python / virtualenvs / caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+*.log
+*.tmp

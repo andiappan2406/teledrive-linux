@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TeleDrive Linux — Unlimited Telegram Cloud Drive</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-icon">☁</div>
+        <div>
+          <div class="brand-name">TeleDrive</div>
+          <div class="brand-sub">Linux Cloud Vault</div>
+        </div>
+      </div>
+
+      <button class="btn btn-primary btn-block" id="btnUploadTrigger">
+        + Upload Files
+      </button>
+      <input type="file" id="fileInput" multiple hidden />
+
+      <nav class="nav">
+        <button class="nav-item active" data-view="files">
+          <span>📁</span> My Drive
+        </button>
+        <button class="nav-item" data-view="trash">
+          <span>🗑</span> Trash
+        </button>
+        <button class="nav-item" data-view="mount">
+          <span>💽</span> Mount Drive
+        </button>
+        <button class="nav-item" data-view="backup">
+          <span>🛡</span> Backup &amp; Recovery
+        </button>
+        <button class="nav-item" data-view="settings">
+          <span>⚙</span> Setup &amp; Security
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="status-pill" id="connectionBadge">
+          <span class="dot offline"></span>
+          <span id="connectionText">Checking...</span>
+        </div>
+        <div class="storage-summary" id="storageSummary">
+          0 files · 0 B
+        </div>
+        <button class="btn btn-ghost btn-sm btn-block" id="btnLockToggle" hidden>
+          🔒 Lock Vault
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Area -->
+    <main class="main">
+      <!-- Top Bar -->
+      <header class="topbar">
+        <div class="search-wrap">
+          <span class="search-icon">🔍</span>
+          <input type="search" id="searchInput" placeholder="Search files and folders..." />
+        </div>
+        <div class="topbar-actions">
+          <button class="btn btn-secondary btn-sm" id="btnNewFolder">+ New Folder</button>
+          <button class="btn btn-secondary btn-sm" id="btnRefresh" title="Refresh">↻</button>
+        </div>
+      </header>
+
+      <!-- Unlock Banner -->
+      <div class="banner banner-warn" id="lockBanner" hidden>
+        <div>
+          <strong>Vault is locked.</strong> Enter your passphrase to upload, preview, or download encrypted files.
+        </div>
+        <div class="banner-inline">
+          <input type="password" id="unlockPassphrase" placeholder="Passphrase" />
+          <button class="btn btn-primary btn-sm" id="btnUnlock">Unlock</button>
+        </div>
+      </div>
+
+      <!-- Setup Notice Banner -->
+      <div class="banner banner-info" id="setupBanner" hidden>
+        <div>
+          <strong>Finish setup:</strong> Connect your Telegram account and select a private storage channel to start uploading.
+        </div>
+        <button class="btn btn-primary btn-sm" id="btnOpenSetup">Open Setup</button>
+      </div>
+
+      <!-- View: My Drive -->
+      <section class="view active" id="view-files">
+        <div class="breadcrumbs" id="breadcrumbs"></div>
+
+        <div class="dropzone" id="dropzone">
+          <div class="table-wrap">
+            <table class="file-table">
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th class="col-size">Size</th>
+                  <th class="col-date">Modified</th>
+                  <th class="col-sec">Safety</th>
+                  <th class="col-actions">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="fileTableBody"></tbody>
+            </table>
+            <div class="empty-state" id="emptyState" hidden>
+              <div class="empty-icon">📂</div>
+              <p>This folder is empty</p>
+              <small>Drag &amp; drop files here or click <strong>+ Upload Files</strong></small>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- View: Trash -->
+      <section class="view" id="view-trash">
+        <div class="view-header">
+          <h2>Trash (Safe Recycle Bin)</h2>
+          <p class="muted">Deleted files stay here until you explicitly purge them. Zero accidental data loss.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="file-table">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Original Path</th>
+                <th class="col-size">Size</th>
+                <th class="col-actions">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="trashTableBody"></tbody>
+          </table>
+          <div class="empty-state" id="trashEmpty" hidden>
+            <div class="empty-icon">✨</div>
+            <p>Trash is empty</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- View: Mount Drive -->
+      <section class="view" id="view-mount">
+        <div class="view-header">
+          <h2>Mount as Virtual Drive on Linux</h2>
+          <p class="muted">Browse your Telegram cloud directly inside GNOME Files (Nautilus), Dolphin, or Thunar — just like the Windows virtual drive.</p>
+        </div>
+
+        <div class="card">
+          <h3>Option 1: One-Click Mount (GNOME / Debian)</h3>
+          <p class="muted">Mounts your TeleDrive via WebDAV using <code>gio mount</code> — no root/sudo password required.</p>
+          <div class="code-row">
+            <code id="davUrlText">dav://127.0.0.1:8765/webdav/</code>
+            <button class="btn btn-secondary btn-sm" id="btnCopyDav">Copy</button>
+            <button class="btn btn-primary btn-sm" id="btnMountGio">Mount Now</button>
+          </div>
+          <div id="mountResult" class="hint"></div>
+        </div>
+
+        <div class="card">
+          <h3>Option 2: Connect in File Manager</h3>
+          <ul class="steps">
+            <li><strong>GNOME Files (Nautilus):</strong> Click <em>Other Locations</em> → enter <code>dav://127.0.0.1:8765/webdav/</code></li>
+            <li><strong>KDE Dolphin:</strong> Enter <code>webdav://127.0.0.1:8765/webdav/</code> in the address bar</li>
+            <li><strong>Thunar / XFCE:</strong> Press <code>Ctrl+L</code> → enter <code>dav://127.0.0.1:8765/webdav/</code></li>
+            <li><strong>HTTP WebDAV URL:</strong> <code id="httpDavUrlText">http://127.0.0.1:8765/webdav/</code></li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- View: Backup & Recovery -->
+      <section class="view" id="view-backup">
+        <div class="view-header">
+          <h2>Backup &amp; Disaster Recovery</h2>
+          <p class="muted">Every file is verified with SHA-256 and backed by a portable JSON manifest stored both locally and inside your Telegram channel.</p>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <h3>Cloud Manifest Backup</h3>
+            <p class="muted">Uploads a full snapshot of your folder structure, file metadata, checksums, and chunk map to your Telegram channel.</p>
+            <p class="stat-line">Last synced: <strong id="lastSyncText">Never</strong></p>
+            <button class="btn btn-primary" id="btnSyncManifest">Sync Manifest to Telegram</button>
+          </div>
+
+          <div class="card">
+            <h3>Recover from Telegram</h3>
+            <p class="muted">If you reinstall Linux or move to a new PC, rebuild your entire drive index directly from the manifest stored in your channel.</p>
+            <button class="btn btn-secondary" id="btnRecoverManifest">Recover Latest Manifest</button>
+          </div>
+
+          <div class="card">
+            <h3>Local Export / Import</h3>
+            <p class="muted">Save an offline JSON backup copy to a USB drive or external disk.</p>
+            <div class="btn-row">
+              <a class="btn btn-secondary" href="/api/backup/export" download>Export JSON Backup</a>
+              <label class="btn btn-secondary">
+                Import JSON
+                <input type="file" id="importManifestInput" accept=".json" hidden />
+              </label>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>Local Chunk Cache</h3>
+            <p class="muted">Downloaded chunks are cached locally for fast streaming. Clearing cache never deletes cloud files.</p>
+            <p class="stat-line">Cache usage: <strong id="cacheUsageText">0 B</strong></p>
+            <button class="btn btn-secondary" id="btnClearCache">Clear Local Cache</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- View: Setup & Security -->
+      <section class="view" id="view-settings">
+        <div class="view-header">
+          <h2>Setup &amp; Security</h2>
+          <p class="muted">Configure your Telegram MTProto credentials, private storage channel, and optional AES-256-GCM encryption.</p>
+        </div>
+
+        <div class="card">
+          <h3>1. Telegram API Credentials</h3>
+          <p class="muted">Get your free API ID &amp; Hash from <a href="https://my.telegram.org" target="_blank" rel="noopener">my.telegram.org</a> → <em>API development tools</em>. Stored locally on your PC with mode 600 permissions.</p>
+          <div class="form-grid">
+            <label>API ID <input type="number" id="cfgApiId" placeholder="e.g. 12345678" /></label>
+            <label>API Hash <input type="password" id="cfgApiHash" placeholder="e.g. 0123456789abcdef..." /></label>
+            <label>Phone (with country code) <input type="text" id="cfgPhone" placeholder="+919876543210" /></label>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-primary" id="btnSaveCreds">Save Credentials</button>
+            <button class="btn btn-secondary" id="btnSendCode">Send Login Code</button>
+          </div>
+
+          <div class="divider"></div>
+          <div class="form-grid">
+            <label>Login Code <input type="text" id="cfgCode" placeholder="12345" /></label>
+            <label>2FA Password (if enabled) <input type="password" id="cfg2FA" placeholder="Optional" /></label>
+          </div>
+          <button class="btn btn-primary" id="btnSignIn">Sign In to Telegram</button>
+          <div id="authMessage" class="hint"></div>
+        </div>
+
+        <div class="card">
+          <h3>2. Private Storage Channel</h3>
+          <p class="muted">Keep all TeleDrive chunks isolated in a dedicated private channel so your chats stay clean.</p>
+          <div class="btn-row">
+            <button class="btn btn-secondary" id="btnLoadChannels">Load My Channels</button>
+            <select id="channelSelect" class="select"></select>
+            <button class="btn btn-primary" id="btnSelectChannel">Use Selected</button>
+          </div>
+          <div class="divider"></div>
+          <div class="inline-form">
+            <input type="text" id="newChannelTitle" placeholder="New private channel name (e.g. TeleDrive Vault)" />
+            <button class="btn btn-secondary" id="btnCreateChannel">Create Private Channel</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>3. Client-Side AES-256-GCM Encryption</h3>
+          <p class="muted">Encrypts every chunk locally before uploading to Telegram. <strong>Back up your passphrase</strong> — lost passphrases cannot be recovered.</p>
+          <div class="inline-form">
+            <input type="password" id="encPassphrase" placeholder="Set vault passphrase (min 6 chars)" />
+            <button class="btn btn-primary" id="btnEnableEnc">Enable Encryption</button>
+            <button class="btn btn-ghost" id="btnDisableEnc">Disable</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>4. Drive Settings</h3>
+          <div class="form-grid">
+            <label>Chunk Size (MB) <input type="number" id="setChunkMb" min="1" max="1500" value="20" /></label>
+            <label>Max Local Cache (MB) <input type="number" id="setCacheMb" min="64" value="2048" /></label>
+            <label class="checkbox-row">
+              <input type="checkbox" id="setAutoSync" checked />
+              Auto-sync manifest backup to Telegram after uploads
+            </label>
+          </div>
+          <button class="btn btn-secondary" id="btnSaveSettings">Save Settings</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Upload Queue Toast -->
+  <div class="toast-stack" id="toastStack"></div>
+
+  <!-- Preview Modal -->
+  <div class="modal" id="previewModal" hidden>
+    <div class="modal-backdrop" id="previewBackdrop"></div>
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 id="previewTitle">Preview</h3>
+        <button class="btn btn-ghost btn-sm" id="btnClosePreview">✕</button>
+      </div>
+      <div class="modal-body" id="previewBody"></div>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
